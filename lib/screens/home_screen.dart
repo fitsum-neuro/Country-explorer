@@ -18,9 +18,9 @@ class _HomeScreenState extends State<HomeScreen> {
   final CountryApiService _apiService = CountryApiService();
   late Future<List<Country>> _countriesFuture;
   
-  // for pagination bonus
   final ScrollController _scrollController = ScrollController();
   int _displayLimit = 15;
+  bool _isLoadingMore = false; // new flag to track pagination
 
   @override
   void initState() {
@@ -28,10 +28,9 @@ class _HomeScreenState extends State<HomeScreen> {
     _loadData();
     
     _scrollController.addListener(() {
-      if (_scrollController.position.pixels == _scrollController.position.maxScrollExtent) {
-        setState(() {
-          _displayLimit += 15; // load 15 more
-        });
+      // triggers slightly before u hit the exact bottom
+      if (_scrollController.position.pixels >= _scrollController.position.maxScrollExtent - 20) {
+        _loadMoreItems();
       }
     });
   }
@@ -43,13 +42,31 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
+  // fake delay so the golden spinner actually shows up
+  Future<void> _loadMoreItems() async {
+    if (_isLoadingMore) return; // prevent spamming
+
+    setState(() {
+      _isLoadingMore = true;
+    });
+
+    // stall for 1.5 seconds to simulate a real pagination api call
+    await Future.delayed(const Duration(milliseconds: 1500));
+
+    if (mounted) {
+      setState(() {
+        _displayLimit += 15;
+        _isLoadingMore = false;
+      });
+    }
+  }
+
   @override
   void dispose() {
     _scrollController.dispose();
     super.dispose();
   }
 
-  // helper to get the exact err msg the rubric asks for
   String _getErrorMessage(Object error) {
     if (error is SocketException) return 'No internet connection';
     if (error is TimeoutException) return 'Request timed out. Please try again.';
@@ -78,14 +95,12 @@ class _HomeScreenState extends State<HomeScreen> {
       body: FutureBuilder<List<Country>>(
         future: _countriesFuture,
         builder: (context, snapshot) {
-          // state 1: waiting
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(
               child: CircularProgressIndicator(color: Color(0xFF00F5FF)),
             );
           }
           
-          // state 2: error
           if (snapshot.hasError) {
             return Center(
               child: Padding(
@@ -106,7 +121,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         backgroundColor: const Color(0xFF00F5FF),
                         foregroundColor: Colors.black,
                       ),
-                      onPressed: _loadData, // retry button
+                      onPressed: _loadData,
                       child: const Text('Retry'),
                     )
                   ],
@@ -117,24 +132,22 @@ class _HomeScreenState extends State<HomeScreen> {
 
           final countries = snapshot.data;
           
-          // state 3: no data / null
           if (countries == null || countries.isEmpty) {
             return const Center(
               child: Text('no countries found.', style: TextStyle(color: Colors.white70)),
             );
           }
 
-          // state 4: data
           final displayList = countries.take(_displayLimit).toList();
 
           return ListView.builder(
             controller: _scrollController,
-            itemCount: displayList.length + (displayList.length < countries.length ? 1 : 0),
+            // add 1 to item count if we are currently loading more so the spinner has a slot
+            itemCount: displayList.length + (_isLoadingMore && displayList.length < countries.length ? 1 : 0),
             itemBuilder: (context, index) {
-              // show loading spinner at bottom if more items exist
               if (index == displayList.length) {
                 return const Padding(
-                  padding: EdgeInsets.all(16.0),
+                  padding: EdgeInsets.symmetric(vertical: 32.0),
                   child: Center(
                     child: CircularProgressIndicator(color: Color(0xFFFFB800)),
                   ),
