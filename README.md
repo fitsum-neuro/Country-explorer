@@ -21,3 +21,14 @@ base url: `https://restcountries.com/v3.1`
 ## some info
 * the pagination is simulated locally because the RestCountries api does not support native offset/limit pagination.
 * some smaller territories might be missing specific fields like capital or currencies from the api.
+
+# 
+error handling demonstarted in video are 
+- socket exception (no internet):
+Turning off wifu and hiting the back button or restarting the app. u should get the "No internet connection" msg with the Retry button. turn wifi back on, hit retry, and it should load.
+api exception (non-200 status):
+going to lib/services/country_api_service.dart. change '/v3.1/all' to '/v3.1/alllllll'. save and hot restart. the api will return a 404 error, and u should see the custom "HTTP 404: server returned non-200 status..." message on the screen. 
+timeout exception:
+in the same service file, change const Duration(seconds: 10) to const Duration(milliseconds: 1). hot restart. it will fail instantly and show "Request timed out. Please try again." 
+format exception:
+hard to trigger naturally unless the api breaks, but if u temporarily change jsonDecode(response.body) to jsonDecode('definitely not json'), the app will catch it and show "Unexpected data format received".
